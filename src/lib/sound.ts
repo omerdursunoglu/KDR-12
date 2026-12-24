@@ -1,4 +1,4 @@
-const keys = ['steel238923', 'steel237444', 'signal', 'tick', 'lock'] as const;
+const keys = ['range-crack', 'range-pass', 'steel238923', 'steel237444', 'signal', 'tick', 'lock'] as const;
 type Key = (typeof keys)[number];
 export function distanceMix(metres: number) {
   return { delay: metres / 343, cutoff: 16000 / (1 + metres * 0.038), gain: Math.sqrt(12 / (metres + 5)) };
@@ -46,7 +46,7 @@ class SoundEngine {
     }
     void this.ctx.resume().catch(() => {});
   }
-  private play(key: Key, rate = 1, level = 0.7, metres = 0, pan = 0) {
+  private play(key: Key, rate = 1, level = 0.7, metres = 0, pan = 0, offset = 0) {
     const c = this.ctx,
       b = this.buffers.get(key);
     if (!this.enabled || !c || !b || !this.master) return;
@@ -65,8 +65,13 @@ class SoundEngine {
       g.gain.value = level * mix.gain;
       stereo.pan.value = pan;
       s.connect(tone).connect(g).connect(stereo).connect(this.master);
+    } else if (pan) {
+      const stereo = c.createStereoPanner();
+      stereo.pan.setValueAtTime(-pan, c.currentTime + offset);
+      stereo.pan.linearRampToValueAtTime(pan, c.currentTime + offset + b.duration);
+      s.connect(g).connect(stereo).connect(this.master);
     } else s.connect(g).connect(this.master);
-    s.start(c.currentTime + mix.delay);
+    s.start(c.currentTime + offset + mix.delay);
   }
   playCountdownTick() {
     this.play('tick', 1, 0.42);
@@ -83,8 +88,11 @@ class SoundEngine {
   private take = 0;
   impact(metres: number, pan: number) {
     this.take = (this.take + 1) % 3;
-    this.play('steel238923', 1, 0.68, metres, pan);
-    this.play('steel237444', 1, [0.44, 0.32, 0.52][this.take], metres, pan);
+    // Keep the initial transient immediate. Let the short pass clear before the steel ring.
+    this.play('range-crack', 1, 0.53);
+    this.play('range-pass', 1, 0.42, 0, pan || 0.22, 0.032);
+    this.play('steel238923', 1, 0.46, metres, pan, 0.103);
+    this.play('steel237444', 1, [0.43, 0.36, 0.48][this.take], metres, pan, 0.103);
   }
 }
 export const soundEngine = new SoundEngine();
