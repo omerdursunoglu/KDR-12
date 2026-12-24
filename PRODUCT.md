@@ -22,7 +22,7 @@ Mikrofon modunda tüm uygulama efektleri susar. Algılayıcı sessizlikten sonra
 - Ani Hedef — 1,9 saniyelik açılır plakalar.
 - Karar Testi — 1,8 saniye içinde turuncuda tepki, kırmızı çarpıda bekleme.
 - Seri Ritim — tek plaka, kısa aralık.
-- Orman Parkuru — 2,4 saniyelik sağ ve sol karar işaretleri. Haritada telefona dokun, açık elde bekle. Dört kurgusal kişinin her biri iki işareti de verebilir. Hız yaklaşık 3, 4 veya 5 km/sa olarak seçilir. Zemin hareketine göre yeniden zamanlanan video, ayarlar açıkken de oynar. Görüntü akışını %50–150 aralığında projeksiyonuna göre ayarla. Koşu bandı ile veri bağlantısı yoktur.
+- Orman Parkuru — 2,4 saniyelik sağ ve sol karar işaretleri. B hedefi (vurulacak, daha sık) geldiğinde telefona dokun, A hedefi (vurulmayacak, daha nadir) geldiğinde bekle. İki 3B model gerçekçi orman ışığı, gölgelendirme ve siperden çıkış animasyonlarıyla Three.js üzerinde çizilir. Hız yaklaşık 3, 4 veya 5 km/sa olarak seçilir. Zemin hareketine göre yeniden zamanlanan video, ayarlar açıkken de oynar. Görüntü akışını %50–150 aralığında projeksiyonuna göre ayarla. Koşu bandı ile veri bağlantısı yoktur.
 - Uzak Hat — 25, 40, 50, 60 ve 75 m simülasyonu. Görsel boyutlar okunabilirlik için ölçeklenir. Ses gecikmesi, seviyesi ve tizleri sanal mesafeye göre değişir.
 
 - Çift Ritim — A, B ve C çelik levhalarında çift ve tek tepkiler. Her yeni ışık bir adım sayılır.
@@ -34,7 +34,7 @@ Fiziksel isabet veya yön ölçülmez. Doğru karar, geçerli tepki ya da gerekt
 ## Varlıklar
 
 - [Orman çekimi ve efekt lisansları](public/credits.txt). Yerel video public/trail-flow.mp4, kaynak sesi kaldırıldı.
-- Ortam, ön plan ve sekiz sabit karakter pozu ImageGen, plakalar Three.js. Metal sesleri Freesound, sayaç ve bildirim efektleri Sound kaynaklıdır.
+- Ortam ve ön plan ImageGen, orman hedefleri (A/B) özel 3B GLB modelleri, plakalar Three.js. Metal sesleri Freesound, sayaç ve bildirim efektleri Sound kaynaklıdır.
 
 
 ## Görüntü ve ses ayarı

@@ -118,7 +118,7 @@ export function MobileRemote({ roomId, onSwitchToHost }: { roomId: string; onSwi
                     ))}
                   </div>
                   <Level flow value={state.flow} set={(flow) => adjust({ flow })} />
-                  {!running && <p>Yalnızca silahsız kullanım · Haritada dokun, açık elde bekle.</p>}
+                  {!running && <p>Yalnızca silahsız kullanım · B hedefinde dokun, A hedefinde bekle.</p>}
                 </>
               )}
               {running && (

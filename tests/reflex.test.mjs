@@ -126,14 +126,24 @@ test('Akış ayarı 3, 4, 5 km/sa sırasını korur, geçersiz seviyeler reddedi
   assert.ok(setting(200, 0, 200) && setting(0, 0, 200));
   for (const value of ['5', NaN, Infinity, 201, -1]) assert.ok(!setting(value, 0, 200));
 });
-test('Ormanda komut görünmez ve Çift Ritim tur sınırında da çiftleri korur', () => {
-  for (const step of series(
+test('Ormanda komut görünmez, A hedefi B hedefinden daha seyrek çıkar ve Çift Ritim çiftleri korur', () => {
+  const forestSteps = series(
     DRILLS.find((d) => d.id === 'forest'),
-    100,
-  )) {
+    400,
+  );
+  let holdCount = 0;
+  for (const step of forestSteps) {
     assert.equal(step.cueText, '');
     assert.ok(step.variant >= 0 && step.variant <= 3);
+    if (step.action === 'hold') {
+      holdCount++;
+      assert.match(step.label, /^Hedef A/);
+    } else {
+      assert.match(step.label, /^Hedef B/);
+    }
   }
+  const holdRatio = holdCount / forestSteps.length;
+  assert.ok(holdRatio > 0.08 && holdRatio < 0.35, `Beklenmeyen A oranı: ${holdRatio}`);
   const steps = series(
     DRILLS.find((d) => d.id === 'cadence'),
     99,

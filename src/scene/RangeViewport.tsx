@@ -3,6 +3,8 @@ import * as T from 'three';
 import type { DrillConfig, SequenceStep, DrillPhase } from '../types';
 
 import { trailRate } from '../lib/settings';
+import { ForestTargets } from './ForestTargets';
+import type { ShotOutcome } from '../types';
 type Props = {
   speed: number;
   flow: number;
@@ -10,6 +12,7 @@ type Props = {
   phase: DrillPhase;
   step: SequenceStep | null;
   down: boolean;
+  lastOutcome?: ShotOutcome | null;
 };
 function paint(label: string, color: string) {
   const el = document.createElement('canvas');
@@ -239,26 +242,28 @@ export function RangeViewport(props: Props) {
       renderer.domElement.remove();
     };
   }, [drill, forest]);
+  const base = import.meta.env.BASE_URL || '/';
   return (
-    <div className={forest ? 'world trail' : 'world'} ref={ref}>
+    <div
+      className={forest ? 'world trail' : 'world'}
+      ref={ref}
+      style={forest ? undefined : { backgroundImage: `url('${base}range.png')` }}
+    >
       {forest && (
         <>
-          <video ref={video} src="/trail-flow.mp4" preload="auto" loop muted playsInline />
-          <div className="crewCache" aria-hidden="true" />
-          {props.step && !props.down && (
-            <div
-              key={props.step.stepIndex}
-              className={'crew ' + (props.step.targetId === '2' ? 'rightSide' : 'leftSide')}
-              style={{
-                backgroundPosition:
-                  ((props.step.variant ?? 0) * 100) / 3 +
-                  '% ' +
-                  (props.step.action === 'hold' ? '100%' : '0%'),
-              }}
-            />
-          )}
-          <div className="leaves west" />
-          <div className="leaves east" />
+          <video ref={video} src={`${base}trail-flow.mp4`} preload="auto" loop muted playsInline />
+          <ForestTargets
+            phase={phase}
+            step={props.step}
+            down={props.down}
+            lastOutcome={props.lastOutcome}
+            speed={props.speed}
+            flow={props.flow}
+          />
+          <div className="leaves west" style={{ backgroundImage: `url('${base}bramble.png')` }} />
+          <div className="leaves east" style={{ backgroundImage: `url('${base}bramble.png')` }} />
+          {props.down && props.lastOutcome === 'false_trigger' && <div className="forestAlert" />}
+          {props.down && props.lastOutcome === 'hit' && <div className="forestHitFlash" />}
         </>
       )}
     </div>

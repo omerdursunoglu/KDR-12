@@ -37,8 +37,9 @@ class SoundEngine {
       limiter.attack.value = 0.002;
       limiter.release.value = 0.13;
       this.master.connect(limiter).connect(ctx.destination);
+      const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
       for (const k of keys)
-        fetch('/sfx/' + k + '.wav')
+        fetch(`${base}sfx/${k}.wav`)
           .then((r) => r.arrayBuffer())
           .then((a) => ctx.decodeAudioData(a))
           .then((b) => this.buffers.set(k, b))
@@ -84,6 +85,10 @@ class SoundEngine {
   }
   playRangeHorn() {
     this.play('lock');
+  }
+  playForestHit(pan: number) {
+    this.play('range-crack', 0.96, 0.48);
+    this.play('range-pass', 1.02, 0.36, 0, pan || 0.2, 0.028);
   }
   private take = 0;
   impact(metres: number, pan: number) {

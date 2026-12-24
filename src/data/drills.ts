@@ -47,14 +47,20 @@ function drill(
         if (id === 'multi_depth') lane = [0, 2, 3, 4, 1, 3, 2, 0, 1, 4][i];
         if (id === 'cadence') lane = [0, 0, 2, 1, 1, 0, 2, 2, 1][i];
         else if (lanes > 2 && String(lane + 1) === steps.at(-1)?.targetId) lane = (lane + 1) % lanes;
-        const hold = category === 'karar' && Math.random() < 0.34;
+        const prevHold = steps.at(-1)?.action === 'hold';
+        const hold =
+          category === 'karar' &&
+          Math.random() < (id === 'forest' ? (prevHold ? 0.1 : 0.24) : 0.34);
         const variant = Math.floor(Math.random() * 4);
         steps.push({
           stepIndex: i,
           variant: id === 'forest' ? variant : undefined,
           targetId: String(lane + 1),
           label:
-            (id === 'forest' ? 'İşaret ' : 'Plaka ') + (lane + 1) + ' · ' + targets[lane].distanceLabel,
+            (id === 'forest' ? (hold ? 'Hedef A · ' : 'Hedef B · ') : 'Plaka ') +
+            (lane + 1) +
+            ' · ' +
+            targets[lane].distanceLabel,
           action: hold ? 'hold' : 'shoot',
           parMs: par ?? undefined,
           cueText:
@@ -93,7 +99,7 @@ export const DRILLS = [
   ),
   drill('stress_command', 'Karar Testi', 'Turuncuda tepki ver, kırmızı çarpıda bekle.', 3, 1800, 'karar'),
   drill('bill_drill', 'Seri Ritim', 'Merkez plakası her yandığında tekrar tepki ver.', 1, null, 'hiz'),
-  drill('forest', 'Orman Parkuru', 'Harita gördüğünde dokun. Açık el gördüğünde bekle.', 2, 2400, 'karar'),
+  drill('forest', 'Orman Parkuru', 'B hedefinde dokun, A hedefinde bekle.', 2, 2400, 'karar'),
   drill(
     'multi_depth',
     'Uzak Hat',

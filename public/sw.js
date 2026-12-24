@@ -1,5 +1,5 @@
-const CACHE_NAME = 'kdr12-cache-v2';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
+const CACHE_NAME = 'kdr12-cache-v3';
+const APP_SHELL = ['./', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           return res;
         })
-        .catch(() => caches.match(request).then((m) => m || caches.match('/')))
+        .catch(() => caches.match(request).then((m) => m || caches.match('./')))
     );
     return;
   }

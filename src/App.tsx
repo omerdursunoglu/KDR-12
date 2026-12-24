@@ -456,8 +456,9 @@ export const App: React.FC = () => {
       } else {
         outcome = 'hit';
         const target = drillRef.current.targets.find((t) => t.id === step.targetId);
-        if (drillRef.current.id === 'forest') soundEngine.playCountdownTick();
-        else if (target) soundEngine.impact(-target.z, target.x * 0.55);
+        if (drillRef.current.id === 'forest') {
+          soundEngine.playForestHit(target ? target.x * 0.55 : 0);
+        } else if (target) soundEngine.impact(-target.z, target.x * 0.55);
       }
       setDown(true);
       triggerFlash(outcome);
@@ -914,6 +915,7 @@ export const App: React.FC = () => {
               phase={phase}
               step={activeStep}
               down={down}
+              lastOutcome={lastOutcome}
               speed={speed}
               flow={flow}
             />
@@ -949,7 +951,7 @@ export const App: React.FC = () => {
                 ? '25 m    ·    50 m    ·    75 m    ·    40 m    ·    60 m'
                 : running
                   ? forest
-                    ? speed + ' km/sa · Haritada dokun, açık elde bekle'
+                    ? speed + ' km/sa · B hedefinde dokun, A hedefinde bekle'
                     : dry
                       ? 'Mikrofon açık · Sessiz talim'
                       : 'Telefon veya boşluk tuşu'
@@ -1124,7 +1126,7 @@ export const App: React.FC = () => {
                   </button>
                 </div>
               </fieldset>
-              <a className="credits" href="/credits.txt" target="_blank" rel="noreferrer">
+              <a className="credits" href={`${import.meta.env.BASE_URL}credits.txt`} target="_blank" rel="noreferrer">
                 Ses ve görüntü kaynakları
               </a>
               {running && <p>Modu veya giriş yöntemini değiştirmek için turu bitir.</p>}
