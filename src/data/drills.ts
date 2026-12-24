@@ -99,7 +99,14 @@ export const DRILLS = [
   ),
   drill('stress_command', 'Karar Testi', 'Turuncuda tepki ver, kırmızı çarpıda bekle.', 3, 1800, 'karar'),
   drill('bill_drill', 'Seri Ritim', 'Merkez plakası her yandığında tekrar tepki ver.', 1, null, 'hiz'),
-  drill('forest', 'Orman Parkuru', 'B hedefinde dokun, A hedefinde bekle.', 2, 2400, 'karar'),
+  drill(
+    'forest',
+    'Orman Parkuru',
+    'B hedefinde dokun veya sesle ("TAK") tepki ver, A hedefinde bekle.',
+    2,
+    2400,
+    'karar',
+  ),
   drill(
     'multi_depth',
     'Uzak Hat',

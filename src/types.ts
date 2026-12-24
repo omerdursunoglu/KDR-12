@@ -136,6 +136,9 @@ export interface LatencyStats {
   jitterMs: number | null;
   offsetMs: number; // serverTime - clientTime
   samples: number;
+  status?: 'connecting' | 'online' | 'offline' | 'error';
+  error?: string | null;
+  transport?: 'ws' | 'p2p' | null;
 }
 
 export type DrillPhase = 'idle' | 'countdown' | 'active' | 'paused' | 'report';

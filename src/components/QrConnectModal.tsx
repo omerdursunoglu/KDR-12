@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Smartphone, Copy, Check, Wifi, WifiOff, X } from 'lucide-react';
+import { Smartphone, Copy, Check, Wifi, WifiOff, X, RefreshCw } from 'lucide-react';
 import type { LatencyStats, ServerInfo } from '../types';
+import { isStaticHost } from '../lib/sync';
 
 interface QrConnectModalProps {
   open: boolean;
@@ -10,6 +11,7 @@ interface QrConnectModalProps {
   latency: LatencyStats;
   onClose: () => void;
   onOpenRemoteHere: () => void;
+  onRetry?: () => void;
 }
 
 export const QrConnectModal: React.FC<QrConnectModalProps> = ({
@@ -19,6 +21,7 @@ export const QrConnectModal: React.FC<QrConnectModalProps> = ({
   latency,
   onClose,
   onOpenRemoteHere,
+  onRetry,
 }) => {
   const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -27,7 +30,7 @@ export const QrConnectModal: React.FC<QrConnectModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    if (window.location.hostname.endsWith('.github.io')) return;
+    if (isStaticHost(window.location.hostname)) return;
     fetch('/api/info')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -67,6 +70,8 @@ export const QrConnectModal: React.FC<QrConnectModalProps> = ({
   }, [open, targetUrl]);
 
   if (!open) return null;
+
+  const isConnecting = !latency.connected && latency.status === 'connecting';
 
   const copyUrl = async () => {
     try {
@@ -122,17 +127,23 @@ export const QrConnectModal: React.FC<QrConnectModalProps> = ({
           <div className="flex-1 space-y-3 w-full">
             <div className="rounded-xl border border-[#28323E] bg-[#1A2028] p-3">
               <div className="text-[11px] uppercase tracking-wider text-[#96A2AF]">Oda Kodu</div>
-              <div className="mt-1 flex items-center justify-between">
+              <div className="mt-1 flex items-center justify-between gap-2">
                 <span className="font-mono-num text-2xl font-bold tracking-widest text-[#D99B26]">
                   {roomId}
                 </span>
                 <span
                   className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-                    latency.connected ? 'bg-[#4E9A6F]/15 text-[#8EC8A6]' : 'bg-[#C94A4A]/15 text-[#FCA5A5]'
+                    latency.connected
+                      ? 'bg-[#4E9A6F]/15 text-[#8EC8A6]'
+                      : isConnecting
+                        ? 'bg-[#D99B26]/15 text-[#F2C15B]'
+                        : 'bg-[#C94A4A]/15 text-[#FCA5A5]'
                   }`}
                 >
                   {latency.connected ? (
                     <Wifi className="h-3.5 w-3.5" />
+                  ) : isConnecting ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <WifiOff className="h-3.5 w-3.5" />
                   )}
@@ -140,10 +151,12 @@ export const QrConnectModal: React.FC<QrConnectModalProps> = ({
                     ? `${remoteCount} Telefon Bağlı`
                     : latency.connected
                       ? 'Bekliyor'
-                      : 'Çevrimdışı'}
+                      : isConnecting
+                        ? 'Bağlanıyor'
+                        : 'Çevrimdışı'}
                 </span>
               </div>
-              <div className="mt-2 flex gap-4 text-[11px] text-[#96A2AF]">
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#96A2AF]">
                 <span>
                   Ping:{' '}
                   <span className="font-mono-num text-[#F1F5F9]">
@@ -156,7 +169,25 @@ export const QrConnectModal: React.FC<QrConnectModalProps> = ({
                     {latency.jitterMs !== null ? `±${latency.jitterMs} ms` : '—'}
                   </span>
                 </span>
+                {latency.transport && (
+                  <span className="uppercase tracking-wider text-[#96A2AF]/80">
+                    {latency.transport === 'ws' ? 'Yerel Ağ' : 'WebRTC'}
+                  </span>
+                )}
               </div>
+              {!latency.connected && latency.error && (
+                <p className="mt-2 text-[11px] leading-snug text-[#FCA5A5]">{latency.error}</p>
+              )}
+              {!latency.connected && onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#394656] bg-[#12161B] py-1.5 text-[11px] font-medium text-[#F1F5F9] hover:border-[#D99B26] btn-tactile"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Bağlantıyı Yeniden Dene
+                </button>
+              )}
             </div>
 
             {serverInfo?.httpsPort && (

@@ -35,15 +35,39 @@ const HOST_PEER_PREFIX = 'kdr12-host-';
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
+  {
+    urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
+    username: 'peerjs',
+    credential: 'peerjsp',
+  },
 ];
 
-function isStaticHost(hostname: string) {
+export function isStaticHost(hostname: string) {
   return (
     hostname.endsWith('.github.io') ||
     hostname.endsWith('.pages.dev') ||
     hostname.endsWith('.netlify.app') ||
     hostname.endsWith('.vercel.app')
   );
+}
+
+function describePeerError(type?: string): string {
+  switch (type) {
+    case 'network':
+      return 'Sinyal sunucusuna ulaşılamadı. İnternet bağlantısını kontrol edin.';
+    case 'unavailable-id':
+      return 'Oda kodu şu an başka bir sekmede açık veya kapanıyor. Yeniden deneniyor...';
+    case 'server-error':
+    case 'socket-error':
+    case 'socket-closed':
+      return 'Eşleştirme sunucusu bağlantısı koptu. Yeniden deneniyor...';
+    case 'webrtc':
+      return 'WebRTC bağlantısı kurulamadı. Ağ kısıtlaması olabilir.';
+    case 'peer-unavailable':
+      return 'Bilgisayar oturumu henüz açık değil.';
+    default:
+      return 'Bağlantı kurulamadı. Yeniden deneniyor...';
+  }
 }
 
 export class RoomSyncClient {
@@ -57,17 +81,28 @@ export class RoomSyncClient {
   private callbacks: SyncCallbacks;
   private pingTimer: number | null = null;
   private reconnectTimer: number | null = null;
+  private handshakeTimer: number | null = null;
+  private peerDisconnectTimer: number | null = null;
+  private wsFailures = 0;
   private closedByUser = false;
   private rttHistory: number[] = [];
   private offsetHistory: number[] = [];
   private lastState: LiveDrillSnapshot | null = null;
   private lastReport: SessionReport | null = null;
+  private onOnlineHandler = () => {
+    if (!this.closedByUser && !this.latency.connected) {
+      this.reconnect();
+    }
+  };
   public latency: LatencyStats = {
     connected: false,
     rttMs: null,
     jitterMs: null,
     offsetMs: 0,
     samples: 0,
+    status: 'connecting',
+    error: null,
+    transport: null,
   };
 
   constructor(roomId: string, role: AppRole, callbacks: SyncCallbacks) {
@@ -76,8 +111,44 @@ export class RoomSyncClient {
     this.callbacks = callbacks;
   }
 
+  private emitLatency(patch: Partial<LatencyStats>) {
+    this.latency = { ...this.latency, ...patch };
+    this.callbacks.onLatency?.(this.latency);
+  }
+
   public connect() {
     this.closedByUser = false;
+    this.wsFailures = 0;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.onOnlineHandler);
+    }
+    this.emitLatency({ connected: false, status: 'connecting', error: null });
+    void this.startTransport();
+  }
+
+  public reconnect() {
+    if (this.closedByUser || typeof window === 'undefined') return;
+    if (this.reconnectTimer) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.handshakeTimer) {
+      window.clearTimeout(this.handshakeTimer);
+      this.handshakeTimer = null;
+    }
+    if (this.peerDisconnectTimer) {
+      window.clearTimeout(this.peerDisconnectTimer);
+      this.peerDisconnectTimer = null;
+    }
+    if (this.pingTimer) {
+      window.clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+    this.ws?.close();
+    this.ws = null;
+    this.cleanupPeer();
+    this.wsFailures = 0;
+    this.emitLatency({ connected: false, status: 'connecting', error: null });
     void this.startTransport();
   }
 
@@ -118,6 +189,7 @@ export class RoomSyncClient {
       this.send({ type: 'join', roomId: this.roomId, role: this.role });
     } else if (this.mode === 'p2p') {
       this.cleanupPeer();
+      this.emitLatency({ connected: false, status: 'connecting', error: null });
       void this.openPeer();
     }
   }
@@ -146,14 +218,16 @@ export class RoomSyncClient {
     const sortedOffsets = [...this.offsetHistory].sort((a, b) => a - b);
     const medOffset = sortedOffsets[Math.floor(sortedOffsets.length / 2)];
 
-    this.latency = {
+    this.emitLatency({
       connected: true,
       rttMs: Math.round(avgRtt * 10) / 10,
       jitterMs: Math.round(jitter * 10) / 10,
       offsetMs: Math.round(medOffset),
       samples: this.rttHistory.length,
-    };
-    this.callbacks.onLatency?.(this.latency);
+      status: 'online',
+      error: null,
+      transport: this.mode,
+    });
   }
 
   private handleMessage(msg: Record<string, unknown>, reply?: (data: unknown) => void) {
@@ -212,14 +286,16 @@ export class RoomSyncClient {
     this.mode = 'ws';
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const url = `${protocol}//${window.location.host}/ws`;
+    this.emitLatency({ connected: false, status: 'connecting', error: null, transport: 'ws' });
 
     try {
       const ws = new WebSocket(url);
       this.ws = ws;
 
       ws.onopen = () => {
-        this.latency = { ...this.latency, connected: true };
-        this.callbacks.onLatency?.(this.latency);
+        if (this.closedByUser || this.ws !== ws) return;
+        this.wsFailures = 0;
+        this.emitLatency({ connected: true, status: 'online', error: null, transport: 'ws' });
         this.send({ type: 'join', roomId: this.roomId, role: this.role });
         this.sendPing();
         if (this.pingTimer) window.clearInterval(this.pingTimer);
@@ -237,23 +313,49 @@ export class RoomSyncClient {
       };
 
       ws.onclose = () => {
-        this.latency = { ...this.latency, connected: false };
-        this.callbacks.onLatency?.(this.latency);
+        if (this.ws !== ws) return;
+        this.ws = null;
         if (this.pingTimer) {
           window.clearInterval(this.pingTimer);
           this.pingTimer = null;
         }
-        if (!this.closedByUser) {
-          this.reconnectTimer = window.setTimeout(() => this.openSocket(), 2500);
+        if (this.closedByUser) return;
+        this.wsFailures += 1;
+        if (this.wsFailures >= 2) {
+          // Local WS unreachable (e.g. proxy down or LAN firewall); switch seamlessly to WebRTC P2P
+          this.emitLatency({
+            connected: false,
+            status: 'connecting',
+            error: 'Yerel sunucuya ulaşılamadı, WebRTC bağlantısı deneniyor...',
+            transport: 'p2p',
+          });
+          void this.openPeer();
+          return;
         }
+        this.emitLatency({
+          connected: false,
+          status: 'connecting',
+          error: 'Yerel ağ bağlantısı yenileniyor...',
+          transport: 'ws',
+        });
+        this.reconnectTimer = window.setTimeout(() => this.openSocket(), 1800);
       };
 
       ws.onerror = () => {
         ws.close();
       };
     } catch {
-      this.latency = { ...this.latency, connected: false };
-      this.callbacks.onLatency?.(this.latency);
+      this.wsFailures += 1;
+      if (this.wsFailures >= 2) {
+        void this.openPeer();
+      } else {
+        this.emitLatency({
+          connected: false,
+          status: 'error',
+          error: 'Yerel ağ bağlantısı başlatılamadı.',
+          transport: 'ws',
+        });
+      }
     }
   }
 
@@ -285,14 +387,28 @@ export class RoomSyncClient {
     if (this.closedByUser || typeof window === 'undefined') return;
     this.mode = 'p2p';
     this.cleanupPeer();
+    this.emitLatency({ connected: false, status: 'connecting', error: null, transport: 'p2p' });
+
+    const scheduleRetry = (ms = 2500) => {
+      if (this.closedByUser) return;
+      if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = window.setTimeout(() => {
+        if (!this.closedByUser) void this.openPeer();
+      }, ms);
+    };
 
     let PeerCtor: typeof Peer;
     try {
       const mod = await import('peerjs');
       PeerCtor = mod.Peer || mod.default;
     } catch {
-      this.latency = { ...this.latency, connected: false };
-      this.callbacks.onLatency?.(this.latency);
+      this.emitLatency({
+        connected: false,
+        status: 'error',
+        error: 'WebRTC modülü yüklenemedi. Tekrar deneniyor...',
+        transport: 'p2p',
+      });
+      scheduleRetry(3000);
       return;
     }
     if (this.closedByUser) return;
@@ -303,24 +419,32 @@ export class RoomSyncClient {
       : new PeerCtor({ config: { iceServers: ICE_SERVERS } });
     this.peer = peer;
 
-    const scheduleRetry = (ms = 2500) => {
-      if (this.closedByUser) return;
-      if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = window.setTimeout(() => {
-        if (!this.closedByUser) void this.openPeer();
-      }, ms);
-    };
-
     const connectRemoteToHost = () => {
-      if (this.closedByUser || !peer || peer.destroyed || this.role !== 'remote') return;
+      if (this.closedByUser || this.peer !== peer || peer.destroyed || this.role !== 'remote') return;
       if (this.hostConn?.open) return;
+      if (this.handshakeTimer) {
+        window.clearTimeout(this.handshakeTimer);
+        this.handshakeTimer = null;
+      }
+      if (this.hostConn) {
+        try {
+          this.hostConn.close();
+        } catch {
+          // ignore
+        }
+        this.hostConn = null;
+      }
+
       const conn = peer.connect(`${HOST_PEER_PREFIX}${this.roomId}`, { reliable: true });
       this.hostConn = conn;
 
-      conn.on('open', () => {
-        if (this.closedByUser) return;
-        this.latency = { ...this.latency, connected: true };
-        this.callbacks.onLatency?.(this.latency);
+      const handleOpen = () => {
+        if (this.closedByUser || this.hostConn !== conn) return;
+        if (this.handshakeTimer) {
+          window.clearTimeout(this.handshakeTimer);
+          this.handshakeTimer = null;
+        }
+        this.emitLatency({ connected: true, status: 'online', error: null, transport: 'p2p' });
         this.callbacks.onPresence?.({
           hostConnected: true,
           remoteCount: 1,
@@ -329,7 +453,47 @@ export class RoomSyncClient {
         this.sendPing();
         if (this.pingTimer) window.clearInterval(this.pingTimer);
         this.pingTimer = window.setInterval(() => this.sendPing(), 2000);
-      });
+      };
+
+      const handleDrop = (errMsg?: string) => {
+        if (this.hostConn !== conn) return;
+        if (this.handshakeTimer) {
+          window.clearTimeout(this.handshakeTimer);
+          this.handshakeTimer = null;
+        }
+        this.hostConn = null;
+        if (this.pingTimer) {
+          window.clearInterval(this.pingTimer);
+          this.pingTimer = null;
+        }
+        this.emitLatency({
+          connected: false,
+          status: 'connecting',
+          error: errMsg || null,
+          transport: 'p2p',
+        });
+        this.callbacks.onPresence?.({
+          hostConnected: false,
+          remoteCount: 0,
+          roomId: this.roomId,
+        });
+        if (!this.closedByUser && peer.open) {
+          if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = window.setTimeout(connectRemoteToHost, 1800);
+        }
+      };
+
+      if (conn.open) {
+        handleOpen();
+      } else {
+        conn.on('open', handleOpen);
+        // Retry if ICE handshake stalls (common across AP-isolated Wi-Fi or mobile handoff)
+        this.handshakeTimer = window.setTimeout(() => {
+          if (this.hostConn === conn && !conn.open) {
+            handleDrop('Bağlantı zaman aşımına uğradı, yeniden deneniyor...');
+          }
+        }, 7000);
+      }
 
       conn.on('data', (raw) => {
         const msg =
@@ -348,35 +512,18 @@ export class RoomSyncClient {
         });
       });
 
-      const handleDrop = () => {
-        if (this.hostConn !== conn) return;
-        this.hostConn = null;
-        if (this.pingTimer) {
-          window.clearInterval(this.pingTimer);
-          this.pingTimer = null;
-        }
-        this.latency = { ...this.latency, connected: false };
-        this.callbacks.onLatency?.(this.latency);
-        this.callbacks.onPresence?.({
-          hostConnected: false,
-          remoteCount: 0,
-          roomId: this.roomId,
-        });
-        if (!this.closedByUser && peer.open) {
-          if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
-          this.reconnectTimer = window.setTimeout(connectRemoteToHost, 2000);
-        }
-      };
-
-      conn.on('close', handleDrop);
-      conn.on('error', handleDrop);
+      conn.on('close', () => handleDrop());
+      conn.on('error', () => handleDrop('WebRTC bağlantısı kesildi, yeniden deneniyor...'));
     };
 
     peer.on('open', () => {
-      if (this.closedByUser) return;
+      if (this.closedByUser || this.peer !== peer) return;
+      if (this.peerDisconnectTimer) {
+        window.clearTimeout(this.peerDisconnectTimer);
+        this.peerDisconnectTimer = null;
+      }
       if (this.role === 'host') {
-        this.latency = { ...this.latency, connected: true };
-        this.callbacks.onLatency?.(this.latency);
+        this.emitLatency({ connected: true, status: 'online', error: null, transport: 'p2p' });
         this.broadcastP2PPresence();
       } else {
         connectRemoteToHost();
@@ -384,15 +531,16 @@ export class RoomSyncClient {
     });
 
     peer.on('connection', (conn) => {
-      if (this.role !== 'host') {
+      if (this.role !== 'host' || this.peer !== peer) {
         conn.close();
         return;
       }
-      conn.on('open', () => {
-        if (this.closedByUser) {
+      const handleRemoteOpen = () => {
+        if (this.closedByUser || this.peer !== peer) {
           conn.close();
           return;
         }
+        if (this.remoteConns.has(conn)) return;
         this.remoteConns.add(conn);
         conn.send({
           type: 'joined',
@@ -408,7 +556,10 @@ export class RoomSyncClient {
         this.pingTimer = window.setInterval(() => {
           if (this.remoteConns.size > 0) this.sendPing();
         }, 2200);
-      });
+      };
+
+      if (conn.open) handleRemoteOpen();
+      else conn.on('open', handleRemoteOpen);
 
       conn.on('data', (raw) => {
         const msg =
@@ -425,7 +576,7 @@ export class RoomSyncClient {
         this.handleMessage(msg, (reply) => {
           if (conn.open) conn.send(reply);
         });
-        // Relay trigger events and reports to any other connected remotes
+        // Relay reports to cache for newly joined remotes
         if (msg.type === 'session:report' && msg.report) {
           this.lastReport = msg.report as SessionReport;
         }
@@ -444,22 +595,48 @@ export class RoomSyncClient {
     });
 
     peer.on('disconnected', () => {
-      if (this.closedByUser) return;
-      if (this.role === 'host') {
-        try {
-          peer.reconnect();
-        } catch {
-          scheduleRetry();
-        }
+      if (this.closedByUser || this.peer !== peer) return;
+      this.emitLatency({
+        connected: this.role === 'remote' ? Boolean(this.hostConn?.open) : false,
+        status: 'connecting',
+        error: 'Eşleştirme sunucusuna yeniden bağlanılıyor...',
+        transport: 'p2p',
+      });
+      try {
+        if (!peer.destroyed) peer.reconnect();
+      } catch {
+        scheduleRetry(2000);
+        return;
       }
+      if (this.peerDisconnectTimer) window.clearTimeout(this.peerDisconnectTimer);
+      this.peerDisconnectTimer = window.setTimeout(() => {
+        if (!this.closedByUser && this.peer === peer && !peer.open) {
+          scheduleRetry(500);
+        }
+      }, 3000);
+    });
+
+    peer.on('close', () => {
+      if (this.closedByUser || this.peer !== peer) return;
+      this.emitLatency({
+        connected: false,
+        status: 'offline',
+        error: 'Bağlantı kapandı, yeniden deneniyor...',
+        transport: 'p2p',
+      });
+      scheduleRetry(2000);
     });
 
     peer.on('error', (err) => {
-      if (this.closedByUser) return;
+      if (this.closedByUser || this.peer !== peer) return;
       if (this.role === 'remote' && err.type === 'peer-unavailable') {
         // Host not open yet or briefly offline; keep retrying quietly
-        this.latency = { ...this.latency, connected: false };
-        this.callbacks.onLatency?.(this.latency);
+        this.emitLatency({
+          connected: false,
+          status: 'connecting',
+          error: describePeerError(err.type),
+          transport: 'p2p',
+        });
         this.callbacks.onPresence?.({
           hostConnected: false,
           remoteCount: 0,
@@ -467,13 +644,17 @@ export class RoomSyncClient {
         });
         if (peer.open) {
           if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
-          this.reconnectTimer = window.setTimeout(connectRemoteToHost, 2000);
+          this.reconnectTimer = window.setTimeout(connectRemoteToHost, 1800);
         }
         return;
       }
-      this.latency = { ...this.latency, connected: false };
-      this.callbacks.onLatency?.(this.latency);
-      scheduleRetry(3000);
+      this.emitLatency({
+        connected: false,
+        status: 'error',
+        error: describePeerError(err.type),
+        transport: 'p2p',
+      });
+      scheduleRetry(err.type === 'unavailable-id' ? 2000 : 2500);
     });
   }
 
@@ -481,6 +662,14 @@ export class RoomSyncClient {
     if (this.pingTimer) {
       window.clearInterval(this.pingTimer);
       this.pingTimer = null;
+    }
+    if (this.handshakeTimer) {
+      window.clearTimeout(this.handshakeTimer);
+      this.handshakeTimer = null;
+    }
+    if (this.peerDisconnectTimer) {
+      window.clearTimeout(this.peerDisconnectTimer);
+      this.peerDisconnectTimer = null;
     }
     this.hostConn?.close();
     this.hostConn = null;
@@ -566,6 +755,9 @@ export class RoomSyncClient {
 
   public disconnect() {
     this.closedByUser = true;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', this.onOnlineHandler);
+    }
     if (this.pingTimer) window.clearInterval(this.pingTimer);
     if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
     this.ws?.close();

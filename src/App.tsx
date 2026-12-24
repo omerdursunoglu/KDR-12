@@ -189,6 +189,9 @@ export const App: React.FC = () => {
     jitterMs: null,
     offsetMs: 0,
     samples: 0,
+    status: 'connecting',
+    error: null,
+    transport: null,
   });
 
   // Active drill state
@@ -470,7 +473,12 @@ export const App: React.FC = () => {
           : !['touch_local', 'touch_remote', 'keyboard'].includes(source)
       )
         return;
-      if (drillRef.current.id === 'forest' && source !== 'touch_remote') return;
+      if (
+        drillRef.current.id === 'forest' &&
+        inputModeRef.current !== 'dry_fire' &&
+        source !== 'touch_remote'
+      )
+        return;
       if (meta?.eventTimestamp && meta.eventTimestamp < cueStartServerRef.current - 25) return;
       const list = seqRef.current;
       const idx = stepIdxRef.current;
@@ -575,7 +583,7 @@ export const App: React.FC = () => {
     safetyOpen ||
     showReportModal ||
     calibrate ||
-    (!remoteCount && drill.id === 'forest');
+    (!remoteCount && drill.id === 'forest' && inputMode !== 'dry_fire');
   const startDrill = useCallback(async () => {
     if (starting.current || blocked.current || phaseRef.current !== 'idle') return;
     starting.current = true;
@@ -851,13 +859,14 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (
       drill.id === 'forest' &&
+      inputMode !== 'dry_fire' &&
       (!remoteCount || !latency.connected) &&
       (phase === 'active' || phase === 'countdown')
     ) {
       if (shotsRef.current.length) finishDrill(shotsRef.current);
       else resetDrill();
     }
-  }, [drill, remoteCount, latency.connected, phase, finishDrill, resetDrill]);
+  }, [drill, inputMode, remoteCount, latency.connected, phase, finishDrill, resetDrill]);
   const handleModeSwitch = (target: InputMode) => {
     soundEngine.unlock();
     if (target === 'dry_fire') {
@@ -921,18 +930,19 @@ export const App: React.FC = () => {
   const icons = [Crosshair, Layers, ScanLine, Focus, AudioLines, Trees, Radio, Layers];
   const connectPhone = () => {
     soundEngine.unlock();
+    if (!latency.connected && latency.status !== 'connecting') syncRef.current?.reconnect();
     setQrOpen(true);
   };
   const play = (
     <button
       className="launch"
       disabled={pending}
-      onClick={() => (forest && !remoteCount ? connectPhone() : startDrill())}
+      onClick={() => (forest && !dry && !remoteCount ? connectPhone() : startDrill())}
     >
       <Play fill="currentColor" />
       {pending
         ? 'Mikrofon bekleniyor'
-        : forest && !remoteCount
+        : forest && !dry && !remoteCount
           ? 'Telefon bağla'
           : dry && !safetyConfirmed
             ? 'Emniyeti doğrula'
@@ -1066,7 +1076,9 @@ export const App: React.FC = () => {
                 ? '25 m    ·    50 m    ·    75 m    ·    40 m    ·    60 m'
                 : running
                   ? forest
-                    ? speed + ' km/sa · B hedefinde dokun, A hedefinde bekle'
+                    ? dry
+                      ? speed + ' km/sa · B hedefinde "TAK" de, A hedefinde bekle'
+                      : speed + ' km/sa · B hedefinde dokun, A hedefinde bekle'
                     : dry
                       ? soundEnabled && volume
                         ? 'Mikrofon açık · Efektler açık'
@@ -1167,7 +1179,6 @@ export const App: React.FC = () => {
                         Telefon
                       </button>
                       <button
-                        disabled={forest}
                         className={dry ? 'chosen' : ''}
                         onClick={() => handleModeSwitch('dry_fire')}
                       >
@@ -1203,7 +1214,6 @@ export const App: React.FC = () => {
                         className={d === drill ? 'chosen' : ''}
                         onClick={() => {
                           setSelectedDrillId(d.id);
-                          if (d.id === 'forest') handleModeSwitch('touch');
                         }}
                       >
                         <Icon />
@@ -1225,7 +1235,13 @@ export const App: React.FC = () => {
                     </div>
                   </>
                 )}
-                {forest && <p>Yalnızca telefonla ve silahsız kullan. Koşu bandında mikrofon devre dışı.</p>}
+                {forest && (
+                  <p>
+                    {dry
+                      ? 'B hedefinde sesle ("TAK") tepki ver, A hedefinde bekle. Yalnızca silahsız test veya emniyet onaylı kullanım.'
+                      : 'Telefonla dokunarak veya "Kuru tetik" modunda sesle ("TAK") kullanabilirsin.'}
+                  </p>
+                )}
                 <small>{forest ? 'ORMAN ATIŞ SESİ' : 'ÇELİK LEVHA ATIŞ SESİ'}</small>
                 <div className="soundGrid">
                   {forest
@@ -1326,6 +1342,7 @@ export const App: React.FC = () => {
         remoteCount={remoteCount}
         latency={latency}
         onClose={() => setQrOpen(false)}
+        onRetry={() => syncRef.current?.reconnect()}
         onOpenRemoteHere={() => {
           setQrOpen(false);
           setSafetyConfirmed(false);

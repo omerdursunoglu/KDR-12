@@ -7,7 +7,8 @@ import { Crosshair, Monitor, Wifi, Volume2, VolumeX } from 'lucide-react';
 export function MobileRemote({ roomId, onSwitchToHost }: { roomId: string; onSwitchToHost: () => void }) {
   const client = useRef<RoomSyncClient | null>(null);
   const [state, set] = useState<LiveDrillSnapshot | null>(null),
-    [online, connect] = useState(false);
+    [online, connect] = useState(false),
+    [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [report, show] = useState<SessionReport | null>(null);
   const [edit, change] = useState<string | null>(null);
   useEffect(() => {
@@ -17,6 +18,7 @@ export function MobileRemote({ roomId, onSwitchToHost }: { roomId: string; onSwi
       onPresence: (p) => connect(p.hostConnected),
       onLatency: (l) => {
         if (!l.connected) connect(false);
+        setErrorMsg(l.connected ? null : l.error || null);
       },
     }));
     c.connect();
@@ -178,7 +180,10 @@ export function MobileRemote({ roomId, onSwitchToHost }: { roomId: string; onSwi
           )}
         </>
       ) : (
-        <p>Bilgisayardaki oturum bekleniyor.</p>
+        <>
+          <p>{errorMsg || 'Bilgisayardaki oturum bekleniyor.'}</p>
+          <button onClick={() => client.current?.reconnect()}>Yeniden dene</button>
+        </>
       )}
       {!running && !online && (
         <button onClick={onSwitchToHost}>
