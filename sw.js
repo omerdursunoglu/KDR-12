@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kdr12-cache-v8';
+const CACHE_NAME = 'kdr12-cache-v9';
 const APP_SHELL = ['./', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
