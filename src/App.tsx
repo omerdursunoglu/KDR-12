@@ -26,6 +26,7 @@ import {
   Minus,
   Plus,
   Radio,
+  Trash2,
 } from 'lucide-react';
 import { series } from './data/drills';
 import type {
@@ -51,8 +52,16 @@ import { ReportView } from './components/ReportView';
 import { MobileRemote } from './components/MobileRemote';
 import { AudioTriggerEngine } from './lib/audioTrigger';
 import { RoomSyncClient, type RemoteCommandPayload, type RemoteTriggerPayload } from './lib/sync';
-import { soundEngine } from './lib/sound';
-import { loadReports, saveReport } from './lib/storage';
+import {
+  FOREST_SOUNDS,
+  STEEL_SOUNDS,
+  soundEngine,
+  type ForestSoundId,
+  type SteelSoundId,
+} from './lib/sound';
+import { clearReports, loadReports, saveReport } from './lib/storage';
+import { AdminPanel } from './components/AdminPanel';
+import { isAdminRoute, loadAdminConfig, saveAdminConfig, type AdminConfig } from './lib/admin';
 
 const DEFAULT_SAFETY: SafetyChecklistState = {
   magRemoved: false,
@@ -98,13 +107,50 @@ export const App: React.FC = () => {
   const [speed, setSpeed] = useState(() => preference('speed', 3, 5, 5));
   const [volume, setVolume] = useState(() => preference('volume', 0, 200, 125));
   const [flow, setFlow] = useState(() => preference('flow', 50, 150, 100));
+  const [adminView, setAdminView] = useState<boolean>(() => isAdminRoute());
+  const [adminConfig, setAdminConfig] = useState<AdminConfig>(() => loadAdminConfig());
+  const [steelSound, setSteelSound] = useState<SteelSoundId>(() => {
+    try {
+      const saved = localStorage.getItem('kdr12.steelSound') as SteelSoundId | null;
+      return STEEL_SOUNDS.some((s) => s.id === saved) ? saved! : 'classic';
+    } catch {
+      return 'classic';
+    }
+  });
+  const [forestSound, setForestSound] = useState<ForestSoundId>(() => {
+    try {
+      const saved = localStorage.getItem('kdr12.forestSound') as ForestSoundId | null;
+      return FOREST_SOUNDS.some((s) => s.id === saved) ? saved! : 'rifle_body';
+    } catch {
+      return 'rifle_body';
+    }
+  });
   useEffect(() => {
     soundEngine.volume = volume;
+    soundEngine.steelProfile = steelSound;
+    soundEngine.forestProfile = forestSound;
     try {
       for (const [name, v] of Object.entries({ flow, volume, speed }))
         localStorage.setItem('kdr12.' + name, String(v));
+      localStorage.setItem('kdr12.steelSound', steelSound);
+      localStorage.setItem('kdr12.forestSound', forestSound);
     } catch {}
-  }, [volume, flow, speed]);
+  }, [volume, flow, speed, steelSound, forestSound]);
+  useEffect(() => {
+    const onPop = () => {
+      setAdminView(isAdminRoute());
+      setAdminConfig(loadAdminConfig());
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'kdr12.admin.v1') setAdminConfig(loadAdminConfig());
+    };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const [retry, setRetry] = useState(false);
   const [limit, setLimit] = useState(10);
   const limitRef = useRef(10);
@@ -808,6 +854,7 @@ export const App: React.FC = () => {
   const handleModeSwitch = (target: InputMode) => {
     soundEngine.unlock();
     if (target === 'dry_fire') {
+      if (!adminConfig.dryFireEnabled) return;
       setCalibrate(false);
       setSafetyConfirmed(false);
       starting.current = false;
@@ -824,6 +871,34 @@ export const App: React.FC = () => {
     }
     setInputMode(target);
   };
+  useEffect(() => {
+    if (!adminConfig.dryFireEnabled && inputMode === 'dry_fire') {
+      setLocalMicError(null);
+      stopLocalMic();
+      setSafetyConfirmed(false);
+      setSafetyOpen(false);
+      setCalibrate(false);
+      setInputMode('touch');
+      setSoundEnabled(true);
+    }
+  }, [adminConfig.dryFireEnabled, inputMode, stopLocalMic]);
+  const handleResetReports = useCallback(() => {
+    clearReports();
+    setHistory([]);
+    setActiveReport(null);
+    setShowReportModal(false);
+  }, []);
+  const handleUpdateAdminConfig = useCallback((next: AdminConfig) => {
+    saveAdminConfig(next);
+    setAdminConfig(next);
+  }, []);
+  const handleExitAdmin = useCallback(() => {
+    const cleanUrl = new URL('./', window.location.href);
+    cleanUrl.search = '';
+    cleanUrl.hash = '';
+    window.history.pushState({}, '', cleanUrl.href);
+    setAdminView(false);
+  }, []);
 
   const forest = drill.id === 'forest',
     dry = inputMode === 'dry_fire',
@@ -858,6 +933,17 @@ export const App: React.FC = () => {
       <ChevronRight />
     </button>
   );
+  if (adminView) {
+    return (
+      <AdminPanel
+        config={adminConfig}
+        reportCount={history.length}
+        onUpdateConfig={handleUpdateAdminConfig}
+        onResetReports={handleResetReports}
+        onExit={handleExitAdmin}
+      />
+    );
+  }
   if (role === 'remote') return <MobileRemote roomId={roomId} onSwitchToHost={() => setRole('host')} />;
   return (
     <div className={'kdr ' + (running ? 'running ' : '') + (immersive ? 'immersive' : '')}>
@@ -882,6 +968,18 @@ export const App: React.FC = () => {
         >
           <History />
           <span>Raporlar</span>
+        </button>
+        <button
+          disabled={!history.length || running || pending}
+          title="Raporları ve en iyi atışları sıfırla"
+          onClick={() => {
+            if (window.confirm('Tüm kayıtlı raporlar ve en iyi atış rekorları silinsin mi?')) {
+              handleResetReports();
+            }
+          }}
+        >
+          <Trash2 />
+          <span>Sıfırla</span>
         </button>
         <button
           className={dry && soundEnabled && volume > 0 ? 'chosen' : ''}
@@ -1059,7 +1157,7 @@ export const App: React.FC = () => {
                     Telefon
                   </button>
                   <button
-                    disabled={forest}
+                    disabled={forest || !adminConfig.dryFireEnabled}
                     className={dry ? 'chosen' : ''}
                     onClick={() => handleModeSwitch('dry_fire')}
                   >
@@ -1067,6 +1165,9 @@ export const App: React.FC = () => {
                     Kuru tetik
                   </button>
                 </div>
+                {!adminConfig.dryFireEnabled && (
+                  <p>Kuru tetik modu şu anda kapalı.</p>
+                )}
                 {dry && (
                   <>
                     <button className="adjust" onClick={() => setCalibrate(!calibrate)}>
@@ -1116,6 +1217,38 @@ export const App: React.FC = () => {
                   </>
                 )}
                 {forest && <p>Yalnızca telefonla ve silahsız kullan. Koşu bandında mikrofon devre dışı.</p>}
+                <small>{forest ? 'ORMAN ATIŞ SESİ' : 'ÇELİK LEVHA ATIŞ SESİ'}</small>
+                <div className="soundGrid">
+                  {forest
+                    ? FOREST_SOUNDS.map((s) => (
+                        <button
+                          key={s.id}
+                          className={forestSound === s.id ? 'chosen' : ''}
+                          onClick={() => {
+                            setForestSound(s.id);
+                            soundEngine.forestProfile = s.id;
+                            soundEngine.unlock();
+                            if (soundEngine.enabled && volume > 0) soundEngine.playForestHit(0.18, s.id);
+                          }}
+                        >
+                          {s.label}
+                        </button>
+                      ))
+                    : STEEL_SOUNDS.map((s) => (
+                        <button
+                          key={s.id}
+                          className={steelSound === s.id ? 'chosen' : ''}
+                          onClick={() => {
+                            setSteelSound(s.id);
+                            soundEngine.steelProfile = s.id;
+                            soundEngine.unlock();
+                            if (soundEngine.enabled && volume > 0) soundEngine.impact(12, 0.15, s.id);
+                          }}
+                        >
+                          {s.label}
+                        </button>
+                      ))}
+                </div>
                 <small>{drill.category === 'karar' ? 'ADIM SAYISI · BEKLE DAHİL' : 'ATIŞ SAYISI'}</small>
                 <div className="amount">
                   <button disabled={limit <= 1} aria-label="Azalt" onClick={() => setLimit(limit - 1)}>

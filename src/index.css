@@ -465,6 +465,19 @@
 .amount {
   gap: 6px;
 }
+.soundGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.soundGrid button {
+  min-height: 38px;
+  font-size: 12px;
+  padding: 0 8px;
+}
+.soundGrid button:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
 .toggle button,
 .amount button {
   flex: 1;

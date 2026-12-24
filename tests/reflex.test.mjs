@@ -153,3 +153,16 @@ test('Ormanda komut görünmez, A hedefi B hedefinden daha seyrek çıkar ve Çi
     assert.notEqual(steps[i].targetId, steps[i + 2].targetId);
   }
 });
+
+import { STEEL_SOUNDS, FOREST_SOUNDS } from '../src/lib/sound.ts';
+import { verifyAdminCredentials } from '../src/lib/admin.ts';
+
+test('Yönetici doğrulaması ve gerçek ses profilleri geçerli', async () => {
+  assert.equal(await verifyAdminCredentials('Ömer', 'Emirbaki2013'), true);
+  assert.equal(await verifyAdminCredentials('omer', 'Emirbaki2013'), false);
+  assert.equal(await verifyAdminCredentials('Ömer', 'yanlis'), false);
+  assert.ok(STEEL_SOUNDS.length >= 4);
+  assert.ok(FOREST_SOUNDS.length >= 4);
+  assert.equal(new Set(STEEL_SOUNDS.map((s) => s.id)).size, STEEL_SOUNDS.length);
+  assert.equal(new Set(FOREST_SOUNDS.map((s) => s.id)).size, FOREST_SOUNDS.length);
+});
