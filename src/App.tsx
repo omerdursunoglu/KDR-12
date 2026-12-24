@@ -62,6 +62,8 @@ import {
 import { clearReports, loadReports, saveReport } from './lib/storage';
 import { AdminPanel } from './components/AdminPanel';
 import { isAdminRoute, loadAdminConfig, saveAdminConfig, type AdminConfig } from './lib/admin';
+import { WelcomeGate } from './components/WelcomeGate';
+import { isWelcomeAuthenticated } from './lib/access';
 
 const DEFAULT_SAFETY: SafetyChecklistState = {
   magRemoved: false,
@@ -97,6 +99,7 @@ function computeStdDev(values: number[]): number | null {
 export const App: React.FC = () => {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const [role, setRole] = useState<'host' | 'remote'>(params.get('role') === 'remote' ? 'remote' : 'host');
+  const [welcomeAuthed, setWelcomeAuthed] = useState<boolean>(() => isWelcomeAuthenticated());
   const [roomId] = useState<string>(() => getInitialRoomCode());
 
   const [selectedDrillId, setSelectedDrillId] = useState<DrillConfig['id']>('rail_range');
@@ -566,6 +569,8 @@ export const App: React.FC = () => {
   configRef.current = audioConfig;
   blocked.current =
     role !== 'host' ||
+    !welcomeAuthed ||
+    adminView ||
     qrOpen ||
     safetyOpen ||
     showReportModal ||
@@ -683,7 +688,7 @@ export const App: React.FC = () => {
 
   // Keyboard shortcuts: Space = trigger, F = fullscreen saha, R = reset
   useEffect(() => {
-    if (role !== 'host') return;
+    if (role !== 'host' || !welcomeAuthed || adminView) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.code === 'Space' && phaseRef.current === 'active') {
@@ -703,10 +708,10 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [qrOpen, registerShot, resetDrill, role, safetyOpen, showReportModal, toggleImmersiveFullscreen]);
+  }, [adminView, qrOpen, registerShot, resetDrill, role, safetyOpen, showReportModal, toggleImmersiveFullscreen, welcomeAuthed]);
 
   useEffect(() => {
-    if (role !== 'host') return;
+    if (role !== 'host' || !welcomeAuthed || adminView) return;
     const client = new RoomSyncClient(roomId, 'host', {
       onLatency: (stats) => setLatency(stats),
       onPresence: (p) => {
@@ -773,10 +778,10 @@ export const App: React.FC = () => {
       client.disconnect();
       syncRef.current = null;
     };
-  }, [finishDrill, registerShot, resetDrill, role, roomId, startDrill]);
+  }, [adminView, finishDrill, registerShot, resetDrill, role, roomId, startDrill, welcomeAuthed]);
 
   useEffect(() => {
-    if (role !== 'host') return;
+    if (role !== 'host' || !welcomeAuthed || adminView) return;
     const snapshot: LiveDrillSnapshot = {
       speed,
       sound: soundEnabled,
@@ -826,6 +831,8 @@ export const App: React.FC = () => {
     latency.connected,
     shots,
     stepIdx,
+    adminView,
+    welcomeAuthed,
   ]);
 
   useEffect(() => {
@@ -945,6 +952,7 @@ export const App: React.FC = () => {
     );
   }
   if (role === 'remote') return <MobileRemote roomId={roomId} onSwitchToHost={() => setRole('host')} />;
+  if (!welcomeAuthed) return <WelcomeGate onUnlock={() => setWelcomeAuthed(true)} />;
   return (
     <div className={'kdr ' + (running ? 'running ' : '') + (immersive ? 'immersive' : '')}>
       <header className="bar">

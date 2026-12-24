@@ -156,6 +156,7 @@ test('Ormanda komut görünmez, A hedefi B hedefinden daha seyrek çıkar ve Çi
 
 import { STEEL_SOUNDS, FOREST_SOUNDS } from '../src/lib/sound.ts';
 import { verifyAdminCredentials } from '../src/lib/admin.ts';
+import { verifyWelcomePassword } from '../src/lib/access.ts';
 
 test('Yönetici doğrulaması ve gerçek ses profilleri geçerli', async () => {
   assert.equal(await verifyAdminCredentials('nazenin', 'nazenin2026'), true);
@@ -165,4 +166,13 @@ test('Yönetici doğrulaması ve gerçek ses profilleri geçerli', async () => {
   assert.ok(FOREST_SOUNDS.length >= 4);
   assert.equal(new Set(STEEL_SOUNDS.map((s) => s.id)).size, STEEL_SOUNDS.length);
   assert.equal(new Set(FOREST_SOUNDS.map((s) => s.id)).size, FOREST_SOUNDS.length);
+});
+
+test('Karşılama ekranı şifre doğrulaması Türkçe karakter duyarlıdır', () => {
+  assert.equal(verifyWelcomePassword('KADİRNAZENİNASLI60'), true);
+  assert.equal(verifyWelcomePassword('  KADİRNAZENİNASLI60  '), true);
+  assert.equal(verifyWelcomePassword('KADIRNAZENINASLI60'), false);
+  assert.equal(verifyWelcomePassword('kadirnazeninasli60'), false);
+  assert.equal(verifyWelcomePassword('KADİRNAZENİNASLI61'), false);
+  assert.equal(verifyWelcomePassword(''), false);
 });
