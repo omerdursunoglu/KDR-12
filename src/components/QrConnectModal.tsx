@@ -27,6 +27,7 @@ export const QrConnectModal: React.FC<QrConnectModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    if (window.location.hostname.endsWith('.github.io')) return;
     fetch('/api/info')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -46,7 +47,10 @@ export const QrConnectModal: React.FC<QrConnectModalProps> = ({
       const portPart = activePort ? `:${activePort}` : '';
       return `${window.location.protocol}//${lanIp}${portPart}/?role=remote&room=${roomId}`;
     }
-    return `${window.location.origin}/?role=remote&room=${roomId}`;
+    const baseUrl = new URL('./', window.location.href);
+    baseUrl.search = '';
+    baseUrl.hash = '';
+    return `${baseUrl.href}?role=remote&room=${roomId}`;
   };
 
   const targetUrl = buildTargetUrl();
@@ -92,7 +96,7 @@ export const QrConnectModal: React.FC<QrConnectModalProps> = ({
                 Telefonu Bağla (PWA Kumanda)
               </h2>
               <p className="text-xs text-[#96A2AF]">
-                Aynı Wi-Fi ağına bağlan ve QR kodunu telefonunla okut. Bağlandığında bu pencere kapanır.
+                QR kodunu telefonunla okut; bağlandığında bu pencere otomatik kapanır. (Aynı Wi-Fi veya mobil veri üzerinden WebRTC ile bağlanır.)
               </p>
             </div>
           </div>
