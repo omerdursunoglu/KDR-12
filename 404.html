@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <title>KDR-12 Yönlendiriliyor...</title>
+    <script>
+      (function () {
+        var path = window.location.pathname;
+        var base = '/KDR-12/';
+        if (path.indexOf(base) !== 0) {
+          base = '/';
+        }
+        var rel = path.slice(base.length).replace(/^\/+|\/+$/g, '');
+        if (rel === 'admin') {
+          window.location.replace(base + '?route=/admin');
+        } else {
+          window.location.replace(base);
+        }
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>
