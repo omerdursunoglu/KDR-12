@@ -1,0 +1,31 @@
+{
+  "name": "KDR-12 — Atış Talim & Karar Platformu",
+  "short_name": "KDR-12",
+  "description": "Duvara yansıtmalı 3D atış talim poligonu ve kablosuz kuru tetik / dokunmatik kumanda.",
+  "lang": "tr",
+  "start_url": "/?role=remote",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0A0D10",
+  "theme_color": "#0A0D10",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

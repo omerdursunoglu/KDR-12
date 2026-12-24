@@ -1,0 +1,40 @@
+{
+  "name": "kdr-12-atis-talim",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "KDR-12 — Duvara yansıtmalı 3D atış talim, kuru tetik ses algılama ve mobil PWA senkronizasyon platformu.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:client": "vite",
+    "server": "node server/index.mjs",
+    "build": "vite build",
+    "preview": "node server/index.mjs",
+    "assets:blender": "blender --background --python scripts/build_assets.py",
+    "assets:icons": "python3 scripts/build_icons.py",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "selfsigned": "^2.4.1",
+    "three": "^0.175.0",
+    "ws": "^8.18.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^22.14.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.175.0",
+    "@types/ws": "^8.18.1",
+    "@vitejs/plugin-react": "^4.4.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.3.0"
+  }
+}

@@ -1,0 +1,15 @@
+KDR-12 · Sound and footage credits
+
+shot1.wav — vumseplutten1709, https://freesound.org/people/vumseplutten1709/sounds/238923/
+bulletimpact_metal3.wav — NoiseCollector, https://freesound.org/people/NoiseCollector/sounds/237444/
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+Converted to mono WAV. Playback combines recordings with distance-dependent filtering, delay, gain and pan.
+
+Sub Sonic Bullet Body Hit — PotaterSalad, https://freesound.org/people/PotaterSalad/sounds/812178/
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Three short excerpts, trimmed, faded, converted to mono and filtered in playback.
+
+Point of View of a Person Walking along a Forest Path
+https://www.pexels.com/video/point-of-view-of-a-person-walking-along-a-forest-path-15211027/
+Pexels License https://www.pexels.com/license/
+Silent video, variable playback speed.

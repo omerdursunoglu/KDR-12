@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+.env*
+*.pem
+*.key
+*.log
+assets/sound/
+__pycache__/
+public/patika.mp4
+public/sfx/soft*.wav
