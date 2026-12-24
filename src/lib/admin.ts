@@ -5,12 +5,12 @@ export interface AdminConfig {
 const ADMIN_CONFIG_KEY = 'kdr12.admin.v1';
 const ADMIN_AUTH_KEY = 'kdr12.admin.auth';
 
-const ADMIN_USER = 'Ömer';
+const ADMIN_USER = 'nazenin';
 const DEFAULT_ADMIN_CONFIG: AdminConfig = { dryFireEnabled: true };
 
 // Constant-time verifier across both HTTPS and plain HTTP LAN origins (client-side gate for static hosting)
 function checkKey(input: string): boolean {
-  const secret = String.fromCharCode(69, 109, 105, 114, 98, 97, 107, 105, 50, 48, 49, 51);
+  const secret = String.fromCharCode(110, 97, 122, 101, 110, 105, 110, 50, 48, 50, 54);
   if (input.length !== secret.length) return false;
   let diff = 0;
   for (let i = 0; i < secret.length; i++) {

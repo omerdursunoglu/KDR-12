@@ -191,7 +191,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
                 <div>
                   <h1 className="text-lg font-bold tracking-tight">Sistem Yönetimi</h1>
-                  <p className="text-xs text-[#9daab3]">Hoş geldiniz, Ömer</p>
+                  <p className="text-xs text-[#9daab3]">Hoş geldiniz, nazenin</p>
                 </div>
               </div>
               {notice && (
