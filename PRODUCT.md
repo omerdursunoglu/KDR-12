@@ -13,7 +13,7 @@ Node 22.13+ ile ilk kurulumda `npm ci`, ardından `npm run build` ve `npm run pr
 
 Bilgisayarın mikrofonu localhost veya güvenilir HTTPS gerektirir. Kuru tetik menüsünde önce silahsız ses testini seç. Ses ayarından oda seviyesini ölç, test sayacını kontrol et ve ayarı kapat. Onay her turda yenilenir. Sekme gizlendiğinde mikrofon turu iptal edilir.
 
-Mikrofon modunda tüm uygulama efektleri susar. Algılayıcı sessizlikten sonra eşik, ortam seviyesi, tepe/RMS oranı ve bekleme süresini denetler. Bir sesin kaynağını tanımaz. Ani dış sesler de sayılabilir. Testler yapay ölçüm verisiyle çalışır.
+Mikrofon modunda uygulama efektleri varsayılan olarak kapalı başlar; istenirse sağ üstteki ses düğmesinden açılıp kapatılabilir. Algılayıcı sessizlikten sonra eşik, ortam seviyesi, tepe/RMS oranı ve bekleme süresini denetler. Bir sesin kaynağını tanımaz. Ani dış sesler ve hoparlör efektleri de sayılabilir. Testler yapay ölçüm verisiyle çalışır.
 
 ## Modlar
 
@@ -39,7 +39,7 @@ Fiziksel isabet veya yön ölçülmez. Doğru karar, geçerli tepki ya da gerekt
 
 ## Görüntü ve ses ayarı
 
-Bilgisayar ve telefon aynı kaydırıcıları kullanır. Efekt seviyesi %0–200 aralığındadır. %100 kaynak kazancı, %125 varsayılandır. Ses çıkışında bir dinamik aralık sıkıştırıcı bulunur. Mikrofon modunda efektler sessiz kalır.
+Bilgisayar ve telefon aynı kaydırıcıları kullanır. Efekt seviyesi %0–200 aralığındadır. %100 kaynak kazancı, %125 varsayılandır. Ses çıkışında bir dinamik aralık sıkıştırıcı bulunur. Mikrofon modunda efektler varsayılan olarak kapalı başlar ve sağ üstteki ses düğmesiyle istenirse açılıp kapatılabilir.
 
 5 km/sa seçeneği düzeltilmiş videoyu %100 görüntü ayarında yaklaşık 1,79 kat hızla oynatır. Bu değer bir görsel başlangıç ayarıdır. Kamera kalibrasyonu veya gerçek bant hızı ölçümü yoktur. Görsel alanın algılanan tempoya etkisi için [görüş alanı araştırması](https://www.sciencedirect.com/science/article/pii/S0042698926001707), hata türleri için [Go/No-Go performansının raporlanması](https://pmc.ncbi.nlm.nih.gov/articles/PMC5422529/) incelendi.
 

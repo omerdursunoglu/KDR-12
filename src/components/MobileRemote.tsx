@@ -147,7 +147,7 @@ export function MobileRemote({ roomId, onSwitchToHost }: { roomId: string; onSwi
                   )}
                 </>
               )}
-              {!dry && <Level value={state.volume} set={(volume) => adjust({ volume })} />}
+              {(!dry || state.sound) && <Level value={state.volume} set={(volume) => adjust({ volume })} />}
               {dry && !running ? (
                 <>
                   <p>Mikrofon ve emniyet onayı bilgisayardan yönetilir.</p>
@@ -164,16 +164,14 @@ export function MobileRemote({ roomId, onSwitchToHost }: { roomId: string; onSwi
                 </button>
               )}
               <div className="toggle">
-                {!dry && (
-                  <button
-                    onClick={() =>
-                      adjust({ sound: !state.sound, ...(!state.volume ? { volume: 100 } : {}) })
-                    }
-                  >
-                    {state.sound ? <Volume2 /> : <VolumeX />}
-                    {state.sound ? 'Sesi kapat' : 'Sesi aç'}
-                  </button>
-                )}
+                <button
+                  onClick={() =>
+                    adjust({ sound: !state.sound, ...(!state.volume ? { volume: 100 } : {}) })
+                  }
+                >
+                  {state.sound ? <Volume2 /> : <VolumeX />}
+                  {state.sound ? 'Sesi kapat' : 'Sesi aç'}
+                </button>
                 {running && <button onClick={() => send({ command: 'reset' })}>Sıfırla</button>}
               </div>
             </>

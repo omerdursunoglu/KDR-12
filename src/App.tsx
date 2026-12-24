@@ -188,9 +188,9 @@ export const App: React.FC = () => {
   shotsRef.current = shots;
 
   useEffect(() => {
-    soundEngine.enabled = soundEnabled && inputMode === 'touch' && !safetyOpen;
+    soundEngine.enabled = soundEnabled && !safetyOpen;
     if (soundEngine.enabled) soundEngine.unlock();
-  }, [soundEnabled, inputMode, safetyOpen]);
+  }, [soundEnabled, safetyOpen]);
 
   useEffect(() => {
     micRef.current?.setConfig(audioConfig);
@@ -820,6 +820,7 @@ export const App: React.FC = () => {
       stopLocalMic();
       setSafetyConfirmed(false);
       setCalibrate(false);
+      if (inputMode === 'dry_fire') setSoundEnabled(true);
     }
     setInputMode(target);
   };
@@ -883,15 +884,23 @@ export const App: React.FC = () => {
           <span>Raporlar</span>
         </button>
         <button
-          disabled={dry}
-          title={dry ? 'Mikrofon açıkken sessiz' : 'Efektler'}
+          className={dry && soundEnabled && volume > 0 ? 'chosen' : ''}
+          title={
+            dry
+              ? soundEnabled && volume > 0
+                ? 'Efektleri kapat (mikrofon açık)'
+                : 'Efektleri aç (mikrofon yankısı yapabilir)'
+              : soundEnabled && volume > 0
+                ? 'Efektleri kapat'
+                : 'Efektleri aç'
+          }
           onClick={() => {
             soundEngine.unlock();
             if (!volume) setVolume(100);
             setSoundEnabled(!soundEnabled || !volume);
           }}
         >
-          {dry || !soundEnabled || !volume ? <VolumeX /> : <Volume2 />}
+          {!soundEnabled || !volume ? <VolumeX /> : <Volume2 />}
         </button>
         <button title="Tam ekran (F)" onClick={toggleImmersiveFullscreen}>
           {immersive ? <Minimize2 /> : <Maximize2 />}
@@ -953,7 +962,9 @@ export const App: React.FC = () => {
                   ? forest
                     ? speed + ' km/sa · B hedefinde dokun, A hedefinde bekle'
                     : dry
-                      ? 'Mikrofon açık · Sessiz talim'
+                      ? soundEnabled && volume
+                        ? 'Mikrofon açık · Efektler açık'
+                        : 'Mikrofon açık · Sessiz talim'
                       : 'Telefon veya boşluk tuşu'
                   : drill.shortDesc}
             </div>
@@ -1029,7 +1040,7 @@ export const App: React.FC = () => {
               </button>
             </div>
             <div className="scroll">
-              {!dry && (
+              {(!dry || soundEnabled) && (
                 <Level
                   value={volume}
                   set={(v) => {
@@ -1064,7 +1075,9 @@ export const App: React.FC = () => {
                     </button>
                     {calibrate && <AudioCalibrator config={audioConfig} onChange={setAudioConfig} />}
                     <p>
-                      Geri sayım ve hedefler sessizdir.{' '}
+                      {soundEnabled && volume
+                        ? 'Efektler açık — hoparlör mikrofonu tetiklerse sağ üstten kapatın.'
+                        : 'Geri sayım ve hedefler sessizdir. İsterseniz sağ üstteki ses tuşundan açabilirsiniz.'}{' '}
                       {safetyState.voiceTestOnly ? 'Yalnızca silahsız test.' : ''}
                     </p>
                     {localMicError && <p>{localMicError}</p>}
@@ -1160,6 +1173,7 @@ export const App: React.FC = () => {
             );
           setSafetyConfirmed(true);
           setSafetyOpen(false);
+          if (inputMode !== 'dry_fire') setSoundEnabled(false);
           setInputMode('dry_fire');
         }}
       />
