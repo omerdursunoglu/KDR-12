@@ -120,9 +120,9 @@ export const App: React.FC = () => {
   const [forestSound, setForestSound] = useState<ForestSoundId>(() => {
     try {
       const saved = localStorage.getItem('kdr12.forestSound') as ForestSoundId | null;
-      return FOREST_SOUNDS.some((s) => s.id === saved) ? saved! : 'rifle_body';
+      return FOREST_SOUNDS.some((s) => s.id === saved) ? saved! : 'body_entry';
     } catch {
-      return 'rifle_body';
+      return 'body_entry';
     }
   });
   useEffect(() => {
@@ -1150,23 +1150,24 @@ export const App: React.FC = () => {
               )}
               {forest && <Level flow value={flow} set={setFlow} />}
               <fieldset disabled={pending || running}>
-                <small>GİRİŞ YÖNTEMİ</small>
-                <div className="toggle">
-                  <button className={!dry ? 'chosen' : ''} onClick={() => handleModeSwitch('touch')}>
-                    <Smartphone />
-                    Telefon
-                  </button>
-                  <button
-                    disabled={forest || !adminConfig.dryFireEnabled}
-                    className={dry ? 'chosen' : ''}
-                    onClick={() => handleModeSwitch('dry_fire')}
-                  >
-                    <Mic />
-                    Kuru tetik
-                  </button>
-                </div>
-                {!adminConfig.dryFireEnabled && (
-                  <p>Kuru tetik modu şu anda kapalı.</p>
+                {adminConfig.dryFireEnabled && (
+                  <>
+                    <small>GİRİŞ YÖNTEMİ</small>
+                    <div className="toggle">
+                      <button className={!dry ? 'chosen' : ''} onClick={() => handleModeSwitch('touch')}>
+                        <Smartphone />
+                        Telefon
+                      </button>
+                      <button
+                        disabled={forest}
+                        className={dry ? 'chosen' : ''}
+                        onClick={() => handleModeSwitch('dry_fire')}
+                      >
+                        <Mic />
+                        Kuru tetik
+                      </button>
+                    </div>
+                  </>
                 )}
                 {dry && (
                   <>
